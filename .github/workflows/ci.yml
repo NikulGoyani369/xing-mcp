@@ -21,12 +21,13 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install package
+      - name: Install package and test runner
         run: |
           python -m pip install --upgrade pip
-          pip install -e .
+          pip install -e . pytest
 
-      - name: Compile and import check
+      - name: Compile, import, and run unit tests
         run: |
           python -m py_compile src/xing_mcp/__init__.py src/xing_mcp/browser.py src/xing_mcp/selectors.py src/xing_mcp/server.py
           python -c "import xing_mcp.server, xing_mcp.browser, xing_mcp.selectors; print('All modules imported successfully')"
+          pytest -v
