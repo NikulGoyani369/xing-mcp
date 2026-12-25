@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xing-mcp"
+version = "0.1.0"
+description = "Personal XING MCP server built with FastMCP and Playwright"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "mcp>=2.0.0",
+    "playwright>=1.48.0",
+    "pydantic>=2.0.0",
+]
+
+[project.scripts]
+xing-mcp = "xing_mcp.server:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
