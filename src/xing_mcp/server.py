@@ -602,19 +602,29 @@ async def xing_search_jobs(
     await browser.ensure_logged_in(page)
 
     await page.goto(search_jobs_url(query, location), wait_until="domcontentloaded", timeout=25000)
+    try:
+        await page.wait_for_load_state("networkidle", timeout=8000)
+    except Exception:
+        pass
     await human_delay(900, 1500)
 
-    cards = page.locator("article:has(a[href*='/jobs/']), li:has(a[href*='/jobs/'])")
+    cards = page.locator("main article:has(a[href*='/jobs/']), main li:has(a[href*='/jobs/'])")
     total = await cards.count()
     jobs: list[dict[str, Any]] = []
+    seen_urls: set[str] = set()
 
-    for i in range(min(total, limit)):
+    for i in range(total):
+        if len(jobs) >= limit:
+            break
         card = cards.nth(i)
         link = card.locator("a[href*='/jobs/']").first
         href = await link.get_attribute("href") or ""
         if href.startswith("/"):
             href = f"https://www.xing.com{href}"
-        jobs.append({"index": i, "summary": await safe_text(card), "job_url": href})
+        if not href or href.endswith(("/jobs/find", "/jobs/my-jobs")) or href in seen_urls:
+            continue
+        seen_urls.add(href)
+        jobs.append({"index": len(jobs), "summary": await safe_text(card), "job_url": href})
 
     return {
         "query": query,
