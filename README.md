@@ -19,6 +19,7 @@ Because XING deprecated its public REST APIs for personal profiles, feeds, and m
 | `xing_search_people` | Searches XING members by keyword. |
 | `xing_search_jobs` | Searches XING job listings by keyword and optional location. |
 | `xing_list_birthdays` | Lists recent or upcoming birthday notifications on XING. |
+| `xing_list_notifications` | Lists recent XING notifications (role changes, work anniversaries, birthdays, job alerts). |
 
 ## Safety & Confirmation
 

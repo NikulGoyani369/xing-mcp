@@ -477,6 +477,10 @@ async def xing_create_post(content: str, confirm: bool = False) -> dict[str, Any
     page = await browser.new_page(headless=True)
     await browser.ensure_logged_in(page)
     await page.goto(FEED_URL, wait_until="domcontentloaded", timeout=25000)
+    try:
+        await page.wait_for_load_state("networkidle", timeout=8000)
+    except Exception:
+        pass
     await human_delay(900, 1400)
 
     open_composer_btn = await first_visible(
@@ -484,11 +488,19 @@ async def xing_create_post(content: str, confirm: bool = False) -> dict[str, Any
         [
             "button:has-text('Create a post')",
             "button:has-text('Start a post')",
+            "button:has-text('Write a post')",
+            "button:has-text('Share a post')",
             "button:has-text('Beitrag erstellen')",
+            "button:has-text('Beitrag schreiben')",
+            "button:has-text('Beitrag verfassen')",
+            "button:has-text('Was möchten Sie teilen')",
             "button[aria-label*='post' i]",
+            "button[aria-label*='Beitrag' i]",
             "[data-testid='create-post-button']",
+            "[data-testid*='create-post']",
+            "[data-testid*='composer']",
         ],
-        timeout_ms=3500,
+        timeout_ms=4500,
     )
     if open_composer_btn is None:
         raise RuntimeError("Could not find the 'Create a post' button on XING feed.")
@@ -519,6 +531,9 @@ async def xing_create_post(content: str, confirm: bool = False) -> dict[str, Any
             "[role='dialog'] button:has-text('Post')",
             "[role='dialog'] button:has-text('Publish')",
             "[role='dialog'] button:has-text('Veröffentlichen')",
+            "[role='dialog'] button:has-text('Beitrag posten')",
+            "[role='dialog'] button:has-text('Posten')",
+            "[role='dialog'] button:has-text('Senden')",
             "[role='dialog'] button[type='submit']",
         ],
         timeout_ms=3000,
@@ -609,6 +624,57 @@ async def xing_search_jobs(
     }
 
 
+async def _fetch_notifications(page, limit: int = 20) -> list[dict[str, Any]]:
+    """Navigate to XING notifications and return extracted notification items."""
+    await page.goto(NOTIFICATIONS_URL, wait_until="domcontentloaded", timeout=25000)
+    try:
+        await page.wait_for_load_state("networkidle", timeout=8000)
+    except Exception:
+        pass
+    await human_delay(700, 1200)
+
+    items = page.locator("main li, main article, [data-testid*='notification']")
+    total = await items.count()
+    notifications: list[dict[str, Any]] = []
+
+    for i in range(min(total, limit)):
+        item = items.nth(i)
+        txt = await safe_text(item)
+        if not txt:
+            continue
+        link = item.locator("a[href*='/profile/'], a[href*='/chats/']").first
+        href = ""
+        try:
+            if await link.count() > 0:
+                href = await link.get_attribute("href") or ""
+                if href.startswith("/"):
+                    href = f"https://www.xing.com{href}"
+        except Exception:
+            pass
+        notifications.append({"index": i, "summary": txt, "url": href or None})
+
+    return notifications
+
+
+@mcp.tool()
+async def xing_list_notifications(limit: int = 20) -> dict[str, Any]:
+    """List recent XING notifications (role changes, work anniversaries, birthdays, job alerts).
+
+    Args:
+        limit: Maximum number of notification items to return (1-50).
+    """
+    limit = max(1, min(limit, 50))
+    page = await browser.new_page(headless=True)
+    await browser.ensure_logged_in(page)
+
+    notifications = await _fetch_notifications(page, limit=limit)
+    return {
+        "url": page.url,
+        "count": len(notifications),
+        "notifications": notifications,
+    }
+
+
 @mcp.tool()
 async def xing_list_birthdays(limit: int = 20) -> dict[str, Any]:
     """List recent or upcoming birthday notifications on XING.
@@ -620,44 +686,18 @@ async def xing_list_birthdays(limit: int = 20) -> dict[str, Any]:
     page = await browser.new_page(headless=True)
     await browser.ensure_logged_in(page)
 
-    await page.goto(NOTIFICATIONS_URL, wait_until="domcontentloaded", timeout=25000)
-    try:
-        await page.wait_for_load_state("networkidle", timeout=8000)
-    except Exception:
-        pass
-    await human_delay(700, 1200)
-
-    items = page.locator("main li, main article, [data-testid*='notification']")
-    total = await items.count()
-    birthdays: list[dict[str, Any]] = []
-    all_items: list[str] = []
-
-    for i in range(min(total, limit)):
-        item = items.nth(i)
-        txt = await safe_text(item)
-        if not txt:
-            continue
-        all_items.append(txt)
-        lower = txt.lower()
-        if any(kw in lower for kw in ("birthday", "geburtstag")):
-            link = item.locator("a[href*='/profile/'], a[href*='/chats/']").first
-            href = ""
-            try:
-                if await link.count() > 0:
-                    href = await link.get_attribute("href") or ""
-                    if href.startswith("/"):
-                        href = f"https://www.xing.com{href}"
-            except Exception:
-                pass
-            birthdays.append({"index": i, "summary": txt, "url": href or None})
+    notifications = await _fetch_notifications(page, limit=limit)
+    birthdays = [
+        n for n in notifications if any(kw in n["summary"].lower() for kw in ("birthday", "geburtstag"))
+    ]
 
     result: dict[str, Any] = {
         "url": page.url,
         "birthday_count": len(birthdays),
         "birthdays": birthdays,
     }
-    if not birthdays and all_items:
-        result["recent_notifications"] = all_items[:10]
+    if not birthdays and notifications:
+        result["recent_notifications"] = [n["summary"] for n in notifications[:10]]
     return result
 
 
