@@ -71,6 +71,18 @@ Add this server to your MCP client config (e.g. Antigravity `mcp_config.json`, C
 2. Ask your assistant to run `xing_login`.
 3. Sign in inside the Chromium window that opens. Once logged in, the window closes automatically and your session is saved for future tool calls.
 
+## Agents
+
+The `agents/` directory includes ready-to-use agent definitions for Antigravity plugins/custom agents:
+
+- `agents/xing-orchestrator.md`: Main coordinator ("hero") agent that orchestrates the full XING workflow.
+- `agents/xing-login.md`: Checks session state and runs `xing_login` when needed.
+- `agents/xing-messages.md`: Summarizes XING Messenger threads and highlights replies needed.
+- `agents/xing-birthdays.md`: Checks birthday notifications and drafts birthday wishes (approval required).
+- `agents/xing-congratulations.md`: Checks role changes/anniversaries and drafts congratulations (approval required).
+- `agents/xing-jobs.md`: Searches XING jobs matched to your profile and preferences.
+- `agents/xing-poster.md`: Drafts XING posts (`confirm=False` preview) and publishes only after approval.
+
 ## Maintaining Selectors
 
 Because this server automates XING's web UI, DOM selectors in `src/xing_mcp/selectors.py` and `src/xing_mcp/server.py` may need occasional updates if XING redesigns a page.
