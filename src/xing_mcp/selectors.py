@@ -13,6 +13,7 @@ FEED_URL = "https://www.xing.com/discover/updates"
 PROFILE_ME_URL = "https://www.xing.com/profile/me"
 CONTACTS_URL = "https://www.xing.com/contacts"
 MESSENGER_URL = "https://www.xing.com/messenger"
+NOTIFICATIONS_URL = "https://www.xing.com/notifications"
 
 
 def search_people_url(query: str) -> str:

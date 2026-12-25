@@ -13,6 +13,7 @@ from .selectors import (
     FEED_URL,
     LOGIN_URL,
     MESSENGER_URL,
+    NOTIFICATIONS_URL,
     PROFILE_ME_URL,
     first_visible,
     safe_text,
@@ -606,6 +607,58 @@ async def xing_search_jobs(
         "count": len(jobs),
         "jobs": jobs,
     }
+
+
+@mcp.tool()
+async def xing_list_birthdays(limit: int = 20) -> dict[str, Any]:
+    """List recent or upcoming birthday notifications on XING.
+
+    Args:
+        limit: Maximum number of notification items to inspect (1-50).
+    """
+    limit = max(1, min(limit, 50))
+    page = await browser.new_page(headless=True)
+    await browser.ensure_logged_in(page)
+
+    await page.goto(NOTIFICATIONS_URL, wait_until="domcontentloaded", timeout=25000)
+    try:
+        await page.wait_for_load_state("networkidle", timeout=8000)
+    except Exception:
+        pass
+    await human_delay(700, 1200)
+
+    items = page.locator("main li, main article, [data-testid*='notification']")
+    total = await items.count()
+    birthdays: list[dict[str, Any]] = []
+    all_items: list[str] = []
+
+    for i in range(min(total, limit)):
+        item = items.nth(i)
+        txt = await safe_text(item)
+        if not txt:
+            continue
+        all_items.append(txt)
+        lower = txt.lower()
+        if any(kw in lower for kw in ("birthday", "geburtstag")):
+            link = item.locator("a[href*='/profile/'], a[href*='/chats/']").first
+            href = ""
+            try:
+                if await link.count() > 0:
+                    href = await link.get_attribute("href") or ""
+                    if href.startswith("/"):
+                        href = f"https://www.xing.com{href}"
+            except Exception:
+                pass
+            birthdays.append({"index": i, "summary": txt, "url": href or None})
+
+    result: dict[str, Any] = {
+        "url": page.url,
+        "birthday_count": len(birthdays),
+        "birthdays": birthdays,
+    }
+    if not birthdays and all_items:
+        result["recent_notifications"] = all_items[:10]
+    return result
 
 
 def main() -> None:
